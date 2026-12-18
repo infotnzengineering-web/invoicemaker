@@ -31,6 +31,7 @@ input{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inheri
 .sum .tot td{background:#e4eadf;font-weight:bold}.sum .net td{background:#0b6b3a;color:#fff;font-weight:bold}
 .words{margin:8px 0;font-style:italic;break-inside:avoid}
 .sig{display:flex;gap:14px;margin-top:46px;break-inside:avoid}.sig div{flex:1;border-top:1px solid #333;text-align:center;padding-top:3px;font-size:10px}
+.mgd{color:#888;font-size:11px;white-space:nowrap}.mb{padding:4px 7px;font-size:11px}
 select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:14px;background:#fff}
 .ab{border:1px dashed #9db3a5;border-radius:8px;padding:8px;margin-bottom:8px}.ab h4{margin:0;font-size:13px;color:#0b4f2c;display:flex;justify-content:space-between;align-items:center}
 #modal{display:none;position:fixed;inset:0;background:#0007;z-index:50;align-items:center;justify-content:center;padding:12px}#modal.on{display:flex}
@@ -57,7 +58,7 @@ select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inher
    <label>Project / Site / Purpose</label><input data-i="proj">
    <div class="g2"><div><label>Period from</label><input type="date" data-i="from"></div><div><label>Period to</label><input type="date" data-i="to"></div></div>
   </div>
-  <div class="card"><h3>Office advance (leave empty if none)</h3><div id="advs"></div><button onclick="addAdv()">+ Add another advance</button></div>
+  <div class="card"><h3>Office advance (leave empty if none)</h3><div id="advs"></div><button onclick="addAdv()">+ Add another advance</button><div id="advsum" style="margin-top:8px;font-size:13px"></div></div>
   <div id="cats"></div>
  </div>
  <div id="pv"><div class="sheet" id="sheet"><table class="wrap"><thead><tr><td><div class="sp t"></div></td></tr></thead>
@@ -68,7 +69,7 @@ select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inher
 <img id="padfix" src="pad.jpg" alt="">
 <script>
 const CATS=[
- {k:'transport',t:'A. Transport Allowance',c:[['date','Date','date'],['from','From','text'],['to','To','text'],['mode','Mode','text'],['amt','Amount','num']]},
+ {k:'transport',t:'A. Transport Allowance',c:[['date','Date','date'],['from','From','text'],['to','To','text'],['mode','Mode','text'],['purpose','Purpose','purp'],['amt','Amount','num']]},
  {k:'food',t:'B. Food Bill',c:[['date','Date','date'],['desc','Description','text'],['amt','Amount','num']]},
  {k:'material',t:'C. Materials Purchase',c:[['date','Date','date'],['desc','Item / Description','text'],['qty','Qty','num'],['rate','Unit price','num'],['amt','Amount','num']]},
  {k:'other',t:'D. Other Bills',c:[['date','Date','date'],['desc','Description','text'],['amt','Amount','num']]}];
@@ -91,9 +92,10 @@ function words(n){
 function taka(v){v=Math.round(Math.abs(v)*100);const t=Math.floor(v/100),p=v%100;return 'Taka '+words(t)+(p?' and '+two2(p)+' Paisa':'')+' only'}
 const two2=p=>words(p);
 
+const hasP=c=>c.c.some(f=>f[2]=='purp');
 function renderForm(){
- $('cats').innerHTML=CATS.map(c=>`<div class="card"><h3>${c.t}</h3><table class="rt"><tr>${c.c.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>`+
-  S.rows[c.k].map((r,i)=>`<tr>${c.c.map(f=>`<td><input type="${f[2]=='num'?'number':f[2]}" ${f[2]=='num'?'step="any" inputmode="decimal"':''} data-f="${f[0]}" value="${esc(r[f[0]])}" oninput="upd('${c.k}',${i},'${f[0]}',this)"></td>`).join('')}<td><button class="x" onclick="del('${c.k}',${i})">&times;</button></td></tr>`).join('')+
+ $('cats').innerHTML=CATS.map(c=>`<div class="card"><h3>${c.t}</h3><table class="rt"><tr>${c.c.map(f=>`<th>${f[1]}</th>`).join('')}${hasP(c)?'<th></th>':''}<th></th></tr>`+
+  S.rows[c.k].map((r,i)=>`<tr>${c.c.map(f=>f[2]=='purp'&&r.mg?'<td class="mgd">&uarr; merged</td>':`<td><input type="${f[2]=='num'?'number':f[2]=='purp'?'text':f[2]}" ${f[2]=='num'?'step="any" inputmode="decimal"':''} data-f="${f[0]}" value="${esc(r[f[0]])}" oninput="upd('${c.k}',${i},'${f[0]}',this)"></td>`).join('')}${hasP(c)?`<td><button class="gr mb" onclick="mergeRow('${c.k}',${i})">${inGrp(S.rows[c.k],i)?'Unmerge':'Merge'}</button></td>`:''}<td><button class="x" onclick="del('${c.k}',${i})">&times;</button></td></tr>`).join('')+
   `</table><button style="margin-top:6px" onclick="add('${c.k}')">+ Add row</button></div>`).join('');
 }
 function upd(k,i,f,el){
@@ -138,24 +140,46 @@ function openBill(id){
 }
 function delBill(id){if(!confirm('Delete this saved bill?'))return;put(store().filter(x=>x.id!=id));if(curId==id)curId=null;openSaved()}
 function add(k){S.rows[k].push({});renderForm()}
-function del(k,i){S.rows[k].splice(i,1);if(!S.rows[k].length)S.rows[k].push({});renderForm();draw()}
+function groups(rows){const G=[];rows.forEach((r,i)=>{if(!G.length||!r.mg)G.push([i,i]);else G[G.length-1][1]=i});return G}
+function inGrp(rows,i){const g=groups(rows).find(g=>i>=g[0]&&i<=g[1]);return !!g&&g[1]>g[0]}
+function mergeRow(k,n){
+ const rows=S.rows[k],G=groups(rows),gi=G.findIndex(g=>n>=g[0]&&n<=g[1]),g=G[gi];
+ if(g[1]>g[0]){for(let i=g[0]+1;i<=g[1];i++){rows[i].mg=false;rows[i].purpose=rows[g[0]].purpose}}
+ else{
+  let s=gi;while(s>0&&G[s-1][1]==G[s-1][0])s--;
+  const a=G[s][0];
+  if(a==n){toast('Nothing to merge above this row');return}
+  for(let i=a+1;i<=n;i++)rows[i].mg=true;
+  if(!rows[a].purpose){const p=rows.slice(a+1,n+1).find(r=>r.purpose);if(p)rows[a].purpose=p.purpose}
+ }
+ renderForm();draw();
+}
+function del(k,i){const rows=S.rows[k],r=rows[i];if(!r.mg&&rows[i+1]&&rows[i+1].mg){rows[i+1].mg=false;rows[i+1].purpose=r.purpose}rows.splice(i,1);if(!rows.length)rows.push({});if(rows[0].mg)rows[0].mg=false;renderForm();draw()}
 
 function draw(){
  const I=S.info,AD=S.advs.filter(a=>num(a.amt)>0);let tot=0;const subs=[];
  const tabs=CATS.map(c=>{
-  const rows=S.rows[c.k].filter(r=>Object.values(r).some(v=>v));if(!rows.length)return '';
+  const all=S.rows[c.k],ix=all.map((r,i)=>i).filter(i=>Object.entries(all[i]).some(([k,v])=>k!='mg'&&v)),rows=ix.map(i=>all[i]),G=hasP(c)?groups(all):null;if(!rows.length)return '';
   const sub=rows.reduce((s,r)=>s+num(r.amt),0);tot+=sub;subs.push([c.t,sub]);
   const head=`<tr><th style="width:24px">SL</th>${c.c.map(f=>`<th${f[2]=='num'?' class="n"':''}>${f[1]}${f[0]=='amt'?' (Tk)':''}</th>`).join('')}</tr>`;
-  const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
+  const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];if(f[2]=='purp'){const g=G.find(g=>ix[i]>=g[0]&&ix[i]<=g[1]),m=ix.filter(x=>x>=g[0]&&x<=g[1]);return ix[i]==m[0]?`<td rowspan="${m.length}" style="vertical-align:middle">${esc(all[g[0]].purpose)}</td>`:''}return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
   return `<table class="bt"><caption>${c.t}</caption>${head}${body}<tr><td colspan="${c.c.length}" style="text-align:right;font-weight:bold">Sub-total</td><td class="n"><b>${fmt(sub)}</b></td></tr></table>`;
  }).join('');
  const adv=AD.reduce((s,a)=>s+num(a.amt),0),chg=AD.reduce((s,a)=>s+chgOf(a),0),net=tot+chg-adv;
+ $('advsum').innerHTML=(AD.length>1||chg>0)?`Total advance <b>${fmt(adv)}</b>${chg>0?` &minus; charge <b>${fmt(chg)}</b> = Net advance <b>${fmt(adv-chg)}</b>`:''}`:'';
  let label,val=Math.abs(net);
  if(adv>0){label=net>0?'Net payable to employee':net<0?'Net refundable to company (excess advance)':'Settled - no balance'}
  else label='Payable to employee (spent from own pocket)';
+ const ad1=a=>`Office advance${AD.length>1?' '+(AD.indexOf(a)+1):''} received${a.method?' via '+esc(a.method):''}${a.date?' ('+dmy(a.date)+')':''}${a.ref?' ref '+esc(a.ref):''}`;
+ const advRows=!AD.length?'':(AD.length>1||chg>0)
+  ?AD.map(a=>`<tr><td>${ad1(a)}</td><td>${fmt(num(a.amt))}</td></tr>`).join('')
+   +`<tr class="tot"><td>Total advance received</td><td>${fmt(adv)}</td></tr>`
+   +AD.filter(a=>chgOf(a)).map(a=>`<tr><td>Less: ${chgName(a)}${AD.length>1?' (Advance '+(AD.indexOf(a)+1)+')':''}</td><td>(${fmt(chgOf(a))})</td></tr>`).join('')
+   +(chg>0?`<tr class="tot"><td>Net advance (after charges)</td><td>${fmt(adv-chg)}</td></tr>`:'')
+  :`<tr><td>Less: ${ad1(AD[0])}</td><td>(${fmt(adv)})</td></tr>`;
  const sum=`<table class="sum">${subs.map(s=>`<tr><td>${esc(s[0])}</td><td>${fmt(s[1])}</td></tr>`).join('')}
   <tr class="tot"><td>Total expense</td><td>${fmt(tot)}</td></tr>
-  ${AD.map((a,i)=>`<tr><td>Less: Office advance${AD.length>1?' '+(i+1):''} received${a.method?' via '+esc(a.method):''}${a.date?' ('+dmy(a.date)+')':''}${a.ref?' ref '+esc(a.ref):''}</td><td>(${fmt(num(a.amt))})</td></tr>`+(chgOf(a)?`<tr><td>Add: ${chgName(a)}${AD.length>1?' (Advance '+(i+1)+')':''}</td><td>${fmt(chgOf(a))}</td></tr>`:'')).join('')}
+  ${advRows}
   <tr class="net"><td>${label}</td><td>${fmt(val)}</td></tr></table>`;
  $('inv').innerHTML=`<div class="ttl">EXPENSE BILL &amp; ADVANCE SETTLEMENT</div>
   <table class="info"><tr><td>Bill no:</td><td>${esc(I.no)}</td><td>Date:</td><td>${dmy(I.date)}</td></tr>
