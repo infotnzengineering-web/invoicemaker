@@ -162,7 +162,7 @@ function draw(){
   const all=S.rows[c.k],ix=all.map((r,i)=>i).filter(i=>Object.entries(all[i]).some(([k,v])=>k!='mg'&&v)),rows=ix.map(i=>all[i]),G=hasP(c)?groups(all):null;if(!rows.length)return '';
   const sub=rows.reduce((s,r)=>s+num(r.amt),0);tot+=sub;subs.push([c.t,sub]);
   const head=`<tr><th style="width:24px">SL</th>${c.c.map(f=>`<th${f[2]=='num'?' class="n"':''}>${f[1]}${f[0]=='amt'?' (Tk)':''}</th>`).join('')}</tr>`;
-  const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];if(f[2]=='purp'){const g=G.find(g=>ix[i]>=g[0]&&ix[i]<=g[1]),m=ix.filter(x=>x>=g[0]&&x<=g[1]);return ix[i]==m[0]?`<td rowspan="${m.length}" style="vertical-align:middle">${esc(all[g[0]].purpose)}</td>`:''}return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
+  const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];if(f[2]=='purp'){const g=G.find(g=>ix[i]>=g[0]&&ix[i]<=g[1]),m=ix.filter(x=>x>=g[0]&&x<=g[1]),q=m.indexOf(ix[i]);return `<td${m.length>1?` style="${q>0?'border-top:0;':''}${q<m.length-1?'border-bottom:0;':''}"`:''}>${q==Math.floor((m.length-1)/2)?esc(all[g[0]].purpose):''}</td>`}return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
   return `<table class="bt"><caption>${c.t}</caption>${head}${body}<tr><td colspan="${c.c.length}" style="text-align:right;font-weight:bold">Sub-total</td><td class="n"><b>${fmt(sub)}</b></td></tr></table>`;
  }).join('');
  const adv=AD.reduce((s,a)=>s+num(a.amt),0),chg=AD.reduce((s,a)=>s+chgOf(a),0),net=tot+chg-adv;
