@@ -31,17 +31,23 @@ input{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inheri
 .sum .tot td{background:#e4eadf;font-weight:bold}.sum .net td{background:#0b6b3a;color:#fff;font-weight:bold}
 .words{margin:8px 0;font-style:italic;break-inside:avoid}
 .sig{display:flex;gap:14px;margin-top:46px;break-inside:avoid}.sig div{flex:1;border-top:1px solid #333;text-align:center;padding-top:3px;font-size:10px}
+select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:14px;background:#fff}
+.ab{border:1px dashed #9db3a5;border-radius:8px;padding:8px;margin-bottom:8px}.ab h4{margin:0;font-size:13px;color:#0b4f2c;display:flex;justify-content:space-between;align-items:center}
+#modal{display:none;position:fixed;inset:0;background:#0007;z-index:50;align-items:center;justify-content:center;padding:12px}#modal.on{display:flex}
+#modal .box{background:#fff;border-radius:12px;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:14px}
+.sv{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #e3e3e3;padding:8px 0}.sv small{color:#666;display:block}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:60}
 @media (max-width:1000px){html,body{height:auto}body{display:block}#app{display:block}#form{height:auto;overflow:visible;padding:0}#pv{height:auto;overflow:visible;margin-top:12px}}
 @media print{
  @page{size:A4;margin:0}
- html,body{height:auto}body{display:block;background:#fff}header,#form{display:none}
+ html,body{height:auto}body{display:block;background:#fff}header,#form,#modal,#toast{display:none!important}
  #app{display:block;padding:0;height:auto}#pv{overflow:visible;height:auto;padding:0}
  .sheet{margin:0;box-shadow:none;background:none;width:210mm;min-height:0;zoom:1!important}
  #padfix{display:block;position:fixed;left:0;top:0;width:210mm;height:297mm;z-index:-1}
 }
 </style></head><body>
 <header><b>TNZ Engineering &ndash; Bill / Advance Settlement Maker</b>
- <span><span id="ios" style="display:none;font-size:12px;margin-right:6px">iPhone: Share &rarr; Add to Home Screen</span><button id="inst" style="display:none;background:#0d3b7a" onclick="installApp()">Install app</button> <button class="gr" onclick="fs()">Full screen</button> <button class="gr" onclick="clr()">New bill</button> <button class="pr" onclick="pdf()">Print / Save as PDF</button></span></header>
+ <span><span id="ios" style="display:none;font-size:12px;margin-right:6px">iPhone: Share &rarr; Add to Home Screen</span><button id="inst" style="display:none;background:#0d3b7a" onclick="installApp()">Install app</button> <button class="gr" onclick="fs()">Full screen</button> <button class="gr" onclick="openSaved()">Saved bills</button> <button onclick="saveBill()">Save bill</button> <button class="gr" onclick="clr()">New bill</button> <button class="pr" onclick="pdf()">Print / Save as PDF</button></span></header>
 <div id="app">
  <div id="form">
   <div class="card"><h3>Bill details</h3>
@@ -51,16 +57,14 @@ input{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inheri
    <label>Project / Site / Purpose</label><input data-i="proj">
    <div class="g2"><div><label>Period from</label><input type="date" data-i="from"></div><div><label>Period to</label><input type="date" data-i="to"></div></div>
   </div>
-  <div class="card"><h3>Office advance (leave empty if none)</h3>
-   <div class="g2"><div><label>Advance received (Tk)</label><input type="number" step="any" inputmode="decimal" data-a="amt"></div><div><label>Advance date</label><input type="date" data-a="date"></div></div>
-   <label>Advance ref / voucher</label><input data-a="ref">
-  </div>
+  <div class="card"><h3>Office advance (leave empty if none)</h3><div id="advs"></div><button onclick="addAdv()">+ Add another advance</button></div>
   <div id="cats"></div>
  </div>
  <div id="pv"><div class="sheet" id="sheet"><table class="wrap"><thead><tr><td><div class="sp t"></div></td></tr></thead>
   <tbody><tr><td class="body" id="inv"></td></tr></tbody>
   <tfoot><tr><td><div class="sp b"></div></td></tr></tfoot></table></div></div>
 </div>
+<div id="modal" onclick="if(event.target==this)closeSaved()"><div class="box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="color:#0d3b7a">Saved bills</b><button class="gr" onclick="closeSaved()">Close</button></div><div id="svl"></div></div></div><div id="toast"></div>
 <img id="padfix" src="pad.jpg" alt="">
 <script>
 const CATS=[
@@ -69,8 +73,8 @@ const CATS=[
  {k:'material',t:'C. Materials Purchase',c:[['date','Date','date'],['desc','Item / Description','text'],['qty','Qty','num'],['rate','Unit price','num'],['amt','Amount','num']]},
  {k:'other',t:'D. Other Bills',c:[['date','Date','date'],['desc','Description','text'],['amt','Amount','num']]}];
 const iso=()=>new Date().toISOString().slice(0,10);
-let S;
-function fresh(){S={info:{date:iso()},adv:{},rows:{}};CATS.forEach(c=>S.rows[c.k]=[{}])}
+let S,curId=null;
+function fresh(){curId=null;S={info:{date:iso()},advs:[{}],rows:{}};CATS.forEach(c=>S.rows[c.k]=[{}])}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const dmy=s=>s?s.split('-').reverse().join('-'):'';
@@ -97,11 +101,45 @@ function upd(k,i,f,el){
  if(k=='material'&&(f=='qty'||f=='rate')&&num(r.qty)&&num(r.rate)){r.amt=String(+(num(r.qty)*num(r.rate)).toFixed(2));el.closest('tr').querySelector('[data-f=amt]').value=r.amt}
  draw();
 }
+const METHODS=['Cash','bKash','Nagad','Rocket','Bank Transfer','Cheque','Other'];
+function renderAdv(){
+ $('advs').innerHTML=S.advs.map((a,i)=>`<div class="ab"><h4>Advance ${i+1}${S.advs.length>1?`<button class="x" onclick="delAdv(${i})">&times;</button>`:''}</h4>
+  <div class="g2"><div><label>Advance received (Tk)</label><input type="number" step="any" inputmode="decimal" value="${esc(a.amt)}" oninput="updAdv(${i},'amt',this)"></div><div><label>Advance date</label><input type="date" value="${esc(a.date)}" oninput="updAdv(${i},'date',this)"></div></div>
+  <div class="g2"><div><label>Payment method (charge deducted from)</label><select onchange="updAdv(${i},'method',this)"><option value="">-- Select --</option>${METHODS.map(m=>`<option${a.method==m?' selected':''}>${m}</option>`).join('')}</select></div><div><label>Advance ref / voucher</label><input value="${esc(a.ref)}" oninput="updAdv(${i},'ref',this)"></div></div></div>`).join('');
+}
+function updAdv(i,f,el){S.advs[i][f]=el.value;draw()}
+function addAdv(){S.advs.push({});renderAdv()}
+function delAdv(i){S.advs.splice(i,1);if(!S.advs.length)S.advs.push({});renderAdv();draw()}
+const KEY='tnz_bills_v1';
+function store(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
+function put(a){try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(e){return false}}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1800)}
+function total(d){let t=0;CATS.forEach(c=>(d.rows[c.k]||[]).forEach(r=>t+=num(r.amt)));return t}
+function saveBill(){
+ const L=store();let r=L.find(x=>x.id==curId);
+ if(!r){r={id:Date.now()};curId=r.id;L.push(r)}
+ r.at=Date.now();r.data=JSON.parse(JSON.stringify(S));
+ toast(put(L)?'Bill saved':'Could not save (browser storage blocked)');
+}
+function openSaved(){
+ const L=store().sort((a,b)=>b.at-a.at);
+ $('svl').innerHTML=L.length?L.map(r=>{const i=r.data.info;return `<div class="sv"><div><b>${esc(i.no||'(no ref)')} &ndash; ${esc(i.name||'No name')}</b><small>${dmy(i.date)} &middot; Total Tk ${fmt(total(r.data))} &middot; saved ${new Date(r.at).toLocaleString('en-GB')}</small></div><div style="white-space:nowrap"><button onclick="openBill(${r.id})">Open</button> <button class="x" onclick="delBill(${r.id})">&times;</button></div></div>`}).join(''):'<p style="color:#888">No saved bills yet.</p>';
+ $('modal').classList.add('on');
+}
+function closeSaved(){$('modal').classList.remove('on')}
+function openBill(id){
+ const r=store().find(x=>x.id==id);if(!r)return;
+ S=JSON.parse(JSON.stringify(r.data));curId=r.id;
+ if(!S.advs||!S.advs.length)S.advs=[{}];
+ CATS.forEach(c=>{if(!S.rows[c.k]||!S.rows[c.k].length)S.rows[c.k]=[{}]});
+ bind();renderAdv();renderForm();draw();closeSaved();toast('Bill opened');
+}
+function delBill(id){if(!confirm('Delete this saved bill?'))return;put(store().filter(x=>x.id!=id));if(curId==id)curId=null;openSaved()}
 function add(k){S.rows[k].push({});renderForm()}
 function del(k,i){S.rows[k].splice(i,1);if(!S.rows[k].length)S.rows[k].push({});renderForm();draw()}
 
 function draw(){
- const I=S.info,A=S.adv;let tot=0;const subs=[];
+ const I=S.info,AD=S.advs.filter(a=>num(a.amt)>0);let tot=0;const subs=[];
  const tabs=CATS.map(c=>{
   const rows=S.rows[c.k].filter(r=>Object.values(r).some(v=>v));if(!rows.length)return '';
   const sub=rows.reduce((s,r)=>s+num(r.amt),0);tot+=sub;subs.push([c.t,sub]);
@@ -109,13 +147,13 @@ function draw(){
   const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
   return `<table class="bt"><caption>${c.t}</caption>${head}${body}<tr><td colspan="${c.c.length}" style="text-align:right;font-weight:bold">Sub-total</td><td class="n"><b>${fmt(sub)}</b></td></tr></table>`;
  }).join('');
- const adv=num(A.amt),net=tot-adv;
+ const adv=AD.reduce((s,a)=>s+num(a.amt),0),net=tot-adv;
  let label,val=Math.abs(net);
  if(adv>0){label=net>0?'Net payable to employee':net<0?'Net refundable to company (excess advance)':'Settled - no balance'}
  else label='Payable to employee (spent from own pocket)';
  const sum=`<table class="sum">${subs.map(s=>`<tr><td>${esc(s[0])}</td><td>${fmt(s[1])}</td></tr>`).join('')}
   <tr class="tot"><td>Total expense</td><td>${fmt(tot)}</td></tr>
-  ${adv>0?`<tr><td>Less: Office advance received${A.date?' ('+dmy(A.date)+')':''}${A.ref?' ref '+esc(A.ref):''}</td><td>(${fmt(adv)})</td></tr>`:''}
+  ${AD.map((a,i)=>`<tr><td>Less: Office advance${AD.length>1?' '+(i+1):''} received${a.method?' via '+esc(a.method):''}${a.date?' ('+dmy(a.date)+')':''}${a.ref?' ref '+esc(a.ref):''}</td><td>(${fmt(num(a.amt))})</td></tr>`).join('')}
   <tr class="net"><td>${label}</td><td>${fmt(val)}</td></tr></table>`;
  $('inv').innerHTML=`<div class="ttl">EXPENSE BILL &amp; ADVANCE SETTLEMENT</div>
   <table class="info"><tr><td>Bill no:</td><td>${esc(I.no)}</td><td>Date:</td><td>${dmy(I.date)}</td></tr>
@@ -130,10 +168,9 @@ function draw(){
 function fit(){const s=$('sheet'),w=$('pv').clientWidth;s.style.zoom=Math.max(0.4,Math.min(1.6,(w-24)/794))}
 function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 function pdf(){$('sheet').style.zoom=1;window.print();fit()}
-function clr(){if(confirm('Clear everything and start a new bill?')){fresh();bind();renderForm();draw()}}
+function clr(){if(confirm('Clear everything and start a new bill?')){fresh();bind();renderAdv();renderForm();draw()}}
 function bind(){
  document.querySelectorAll('[data-i]').forEach(e=>{e.value=S.info[e.dataset.i]||'';e.oninput=()=>{S.info[e.dataset.i]=e.value;draw()}});
- document.querySelectorAll('[data-a]').forEach(e=>{e.value=S.adv[e.dataset.a]||'';e.oninput=()=>{S.adv[e.dataset.a]=e.value;draw()}});
 }
 window.addEventListener('resize',fit);
 let dp=null;
@@ -142,6 +179,6 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!standalon
 addEventListener('appinstalled',()=>{$('inst').style.display='none';dp=null});
 function installApp(){if(dp){dp.prompt();dp.userChoice.finally(()=>{dp=null;$('inst').style.display='none'})}}
 if(/iphone|ipad/i.test(navigator.userAgent)&&!standalone)$('ios').style.display='';
-fresh();bind();renderForm();draw();
+fresh();bind();renderAdv();renderForm();draw();
 try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js')}catch(e){}
 </script></body></html>
