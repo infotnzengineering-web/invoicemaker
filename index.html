@@ -102,12 +102,14 @@ function upd(k,i,f,el){
  draw();
 }
 const METHODS=['Cash','bKash','Nagad','Rocket','Bank Transfer','Cheque','Other'];
+const hasChg=a=>a.method&&a.method!='Cash',chgOf=a=>hasChg(a)?num(a.chg):0,
+ chgName=a=>(['bKash','Nagad','Rocket'].includes(a.method)?a.method+' cash-out charge':a.method+' charge');
 function renderAdv(){
  $('advs').innerHTML=S.advs.map((a,i)=>`<div class="ab"><h4>Advance ${i+1}${S.advs.length>1?`<button class="x" onclick="delAdv(${i})">&times;</button>`:''}</h4>
   <div class="g2"><div><label>Advance received (Tk)</label><input type="number" step="any" inputmode="decimal" value="${esc(a.amt)}" oninput="updAdv(${i},'amt',this)"></div><div><label>Advance date</label><input type="date" value="${esc(a.date)}" oninput="updAdv(${i},'date',this)"></div></div>
-  <div class="g2"><div><label>Payment method (charge deducted from)</label><select onchange="updAdv(${i},'method',this)"><option value="">-- Select --</option>${METHODS.map(m=>`<option${a.method==m?' selected':''}>${m}</option>`).join('')}</select></div><div><label>Advance ref / voucher</label><input value="${esc(a.ref)}" oninput="updAdv(${i},'ref',this)"></div></div></div>`).join('');
+  <div class="g2"><div><label>Payment method (charge deducted from)</label><select onchange="updAdv(${i},'method',this)"><option value="">-- Select --</option>${METHODS.map(m=>`<option${a.method==m?' selected':''}>${m}</option>`).join('')}</select></div><div><label>Advance ref / voucher</label><input value="${esc(a.ref)}" oninput="updAdv(${i},'ref',this)"></div></div>${hasChg(a)?`<div class="g2"><div><label>${chgName(a)} (Tk)</label><input type="number" step="any" inputmode="decimal" value="${esc(a.chg)}" oninput="updAdv(${i},'chg',this)"></div></div>`:''}</div>`).join('');
 }
-function updAdv(i,f,el){S.advs[i][f]=el.value;draw()}
+function updAdv(i,f,el){const a=S.advs[i];a[f]=el.value;if(f=='method'){if(!hasChg(a))a.chg='';renderAdv()}draw()}
 function addAdv(){S.advs.push({});renderAdv()}
 function delAdv(i){S.advs.splice(i,1);if(!S.advs.length)S.advs.push({});renderAdv();draw()}
 const KEY='tnz_bills_v1';
@@ -147,13 +149,13 @@ function draw(){
   const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
   return `<table class="bt"><caption>${c.t}</caption>${head}${body}<tr><td colspan="${c.c.length}" style="text-align:right;font-weight:bold">Sub-total</td><td class="n"><b>${fmt(sub)}</b></td></tr></table>`;
  }).join('');
- const adv=AD.reduce((s,a)=>s+num(a.amt),0),net=tot-adv;
+ const adv=AD.reduce((s,a)=>s+num(a.amt),0),chg=AD.reduce((s,a)=>s+chgOf(a),0),net=tot+chg-adv;
  let label,val=Math.abs(net);
  if(adv>0){label=net>0?'Net payable to employee':net<0?'Net refundable to company (excess advance)':'Settled - no balance'}
  else label='Payable to employee (spent from own pocket)';
  const sum=`<table class="sum">${subs.map(s=>`<tr><td>${esc(s[0])}</td><td>${fmt(s[1])}</td></tr>`).join('')}
   <tr class="tot"><td>Total expense</td><td>${fmt(tot)}</td></tr>
-  ${AD.map((a,i)=>`<tr><td>Less: Office advance${AD.length>1?' '+(i+1):''} received${a.method?' via '+esc(a.method):''}${a.date?' ('+dmy(a.date)+')':''}${a.ref?' ref '+esc(a.ref):''}</td><td>(${fmt(num(a.amt))})</td></tr>`).join('')}
+  ${AD.map((a,i)=>`<tr><td>Less: Office advance${AD.length>1?' '+(i+1):''} received${a.method?' via '+esc(a.method):''}${a.date?' ('+dmy(a.date)+')':''}${a.ref?' ref '+esc(a.ref):''}</td><td>(${fmt(num(a.amt))})</td></tr>`+(chgOf(a)?`<tr><td>Add: ${chgName(a)}${AD.length>1?' (Advance '+(i+1)+')':''}</td><td>${fmt(chgOf(a))}</td></tr>`:'')).join('')}
   <tr class="net"><td>${label}</td><td>${fmt(val)}</td></tr></table>`;
  $('inv').innerHTML=`<div class="ttl">EXPENSE BILL &amp; ADVANCE SETTLEMENT</div>
   <table class="info"><tr><td>Bill no:</td><td>${esc(I.no)}</td><td>Date:</td><td>${dmy(I.date)}</td></tr>
