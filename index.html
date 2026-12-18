@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNZ Bill Maker</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b6b3a">
+<style>
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{height:100%}body{margin:0;display:flex;flex-direction:column;font-family:Arial,"Noto Sans Bengali","Nirmala UI",sans-serif;background:#eef2ef;color:#222}
+header{flex:none;background:#0b6b3a;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header b{font-size:18px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;color:#fff;background:#1976d2;cursor:pointer;font-weight:bold}
+.pr{background:#e67e22}.gr{background:#6b7280}.x{background:#c62828;padding:4px 9px}
+#app{flex:1;min-height:0;width:100%;display:flex;gap:14px;padding:12px}
+#form{flex:0 0 clamp(440px,36vw,700px);height:100%;overflow:auto;padding-right:4px}#pv{flex:1;min-width:0;height:100%;overflow:auto;padding-bottom:20px}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+.card h3{margin:0 0 8px;color:#0d3b7a;font-size:15px}
+label{display:block;font-size:12px;color:#555;margin-top:6px}
+input{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rt{width:100%;border-collapse:collapse}.rt th{font-size:11px;text-align:left;color:#555;padding:2px}.rt td{padding:2px}
+.rt input{padding:6px;font-size:13px}
+.sheet{margin:0 auto;width:210mm;min-height:297mm;background:#fff url(pad.jpg) repeat-y;background-size:210mm 297mm;box-shadow:0 2px 10px #0004;transform-origin:top left}
+.wrap{width:100%;border-collapse:collapse}.sp.t{height:3.5cm}.sp.b{height:3.7cm}
+.body{padding:0 1.4cm 0 2.5cm;vertical-align:top;font-size:11px;line-height:1.35}
+#padfix{display:none}
+.ttl{text-align:center;font-weight:bold;font-size:15px;margin:2px 0 8px;letter-spacing:.5px;text-decoration:underline}
+.info{width:100%;border-collapse:collapse;margin-bottom:8px}.info td{padding:2px 4px;vertical-align:top}.info td:nth-child(odd){font-weight:bold;white-space:nowrap;width:1%}
+.bt{width:100%;border-collapse:collapse;margin:6px 0 4px}.bt th,.bt td{border:1px solid #444;padding:3px 5px}.bt th{background:#e4eadf;text-align:left}
+.bt tr{break-inside:avoid}.bt .n{text-align:right;white-space:nowrap}.bt caption{text-align:left;font-weight:bold;padding:4px 0 2px;color:#0b4f2c}
+.sum{width:62%;margin-left:38%;border-collapse:collapse;margin-top:8px;break-inside:avoid}.sum td{border:1px solid #444;padding:3px 6px}.sum td:last-child{text-align:right;white-space:nowrap}
+.sum .tot td{background:#e4eadf;font-weight:bold}.sum .net td{background:#0b6b3a;color:#fff;font-weight:bold}
+.words{margin:8px 0;font-style:italic;break-inside:avoid}
+.sig{display:flex;gap:14px;margin-top:46px;break-inside:avoid}.sig div{flex:1;border-top:1px solid #333;text-align:center;padding-top:3px;font-size:10px}
+@media (max-width:1000px){html,body{height:auto}body{display:block}#app{display:block}#form{height:auto;overflow:visible;padding:0}#pv{height:auto;overflow:visible;margin-top:12px}}
+@media print{
+ @page{size:A4;margin:0}
+ html,body{height:auto}body{display:block;background:#fff}header,#form{display:none}
+ #app{display:block;padding:0;height:auto}#pv{overflow:visible;height:auto;padding:0}
+ .sheet{margin:0;box-shadow:none;background:none;width:210mm;min-height:0;zoom:1!important}
+ #padfix{display:block;position:fixed;left:0;top:0;width:210mm;height:297mm;z-index:-1}
+}
+</style></head><body>
+<header><b>TNZ Engineering &ndash; Bill / Advance Settlement Maker</b>
+ <span><span id="ios" style="display:none;font-size:12px;margin-right:6px">iPhone: Share &rarr; Add to Home Screen</span><button id="inst" style="display:none;background:#0d3b7a" onclick="installApp()">Install app</button> <button class="gr" onclick="fs()">Full screen</button> <button class="gr" onclick="clr()">New bill</button> <button class="pr" onclick="pdf()">Print / Save as PDF</button></span></header>
+<div id="app">
+ <div id="form">
+  <div class="card"><h3>Bill details</h3>
+   <div class="g2"><div><label>Bill / Ref no.</label><input data-i="no"></div><div><label>Bill date</label><input type="date" data-i="date"></div></div>
+   <label>Employee name</label><input data-i="name">
+   <label>Designation</label><input data-i="desig">
+   <label>Project / Site / Purpose</label><input data-i="proj">
+   <div class="g2"><div><label>Period from</label><input type="date" data-i="from"></div><div><label>Period to</label><input type="date" data-i="to"></div></div>
+  </div>
+  <div class="card"><h3>Office advance (leave empty if none)</h3>
+   <div class="g2"><div><label>Advance received (Tk)</label><input type="number" step="any" inputmode="decimal" data-a="amt"></div><div><label>Advance date</label><input type="date" data-a="date"></div></div>
+   <label>Advance ref / voucher</label><input data-a="ref">
+  </div>
+  <div id="cats"></div>
+ </div>
+ <div id="pv"><div class="sheet" id="sheet"><table class="wrap"><thead><tr><td><div class="sp t"></div></td></tr></thead>
+  <tbody><tr><td class="body" id="inv"></td></tr></tbody>
+  <tfoot><tr><td><div class="sp b"></div></td></tr></tfoot></table></div></div>
+</div>
+<img id="padfix" src="pad.jpg" alt="">
+<script>
+const CATS=[
+ {k:'transport',t:'A. Transport Allowance',c:[['date','Date','date'],['from','From','text'],['to','To','text'],['mode','Mode','text'],['amt','Amount','num']]},
+ {k:'food',t:'B. Food Bill',c:[['date','Date','date'],['desc','Description','text'],['amt','Amount','num']]},
+ {k:'material',t:'C. Materials Purchase',c:[['date','Date','date'],['desc','Item / Description','text'],['qty','Qty','num'],['rate','Unit price','num'],['amt','Amount','num']]},
+ {k:'other',t:'D. Other Bills',c:[['date','Date','date'],['desc','Description','text'],['amt','Amount','num']]}];
+const iso=()=>new Date().toISOString().slice(0,10);
+let S;
+function fresh(){S={info:{date:iso()},adv:{},rows:{}};CATS.forEach(c=>S.rows[c.k]=[{}])}
+const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const dmy=s=>s?s.split('-').reverse().join('-'):'';
+const num=v=>parseFloat(v)||0;
+const fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function words(n){
+ const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],
+ b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+ const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:'');
+ const three=x=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?two(x%100):'');
+ if(!n)return 'Zero';let s='';const cr=Math.floor(n/1e7);n%=1e7;const lk=Math.floor(n/1e5);n%=1e5;const th=Math.floor(n/1e3);n%=1e3;
+ if(cr)s+=three(cr)+' Crore ';if(lk)s+=two(lk)+' Lakh ';if(th)s+=two(th)+' Thousand ';if(n)s+=three(n);return s.trim();
+}
+function taka(v){v=Math.round(Math.abs(v)*100);const t=Math.floor(v/100),p=v%100;return 'Taka '+words(t)+(p?' and '+two2(p)+' Paisa':'')+' only'}
+const two2=p=>words(p);
+
+function renderForm(){
+ $('cats').innerHTML=CATS.map(c=>`<div class="card"><h3>${c.t}</h3><table class="rt"><tr>${c.c.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>`+
+  S.rows[c.k].map((r,i)=>`<tr>${c.c.map(f=>`<td><input type="${f[2]=='num'?'number':f[2]}" ${f[2]=='num'?'step="any" inputmode="decimal"':''} data-f="${f[0]}" value="${esc(r[f[0]])}" oninput="upd('${c.k}',${i},'${f[0]}',this)"></td>`).join('')}<td><button class="x" onclick="del('${c.k}',${i})">&times;</button></td></tr>`).join('')+
+  `</table><button style="margin-top:6px" onclick="add('${c.k}')">+ Add row</button></div>`).join('');
+}
+function upd(k,i,f,el){
+ const r=S.rows[k][i];r[f]=el.value;
+ if(k=='material'&&(f=='qty'||f=='rate')&&num(r.qty)&&num(r.rate)){r.amt=String(+(num(r.qty)*num(r.rate)).toFixed(2));el.closest('tr').querySelector('[data-f=amt]').value=r.amt}
+ draw();
+}
+function add(k){S.rows[k].push({});renderForm()}
+function del(k,i){S.rows[k].splice(i,1);if(!S.rows[k].length)S.rows[k].push({});renderForm();draw()}
+
+function draw(){
+ const I=S.info,A=S.adv;let tot=0;const subs=[];
+ const tabs=CATS.map(c=>{
+  const rows=S.rows[c.k].filter(r=>Object.values(r).some(v=>v));if(!rows.length)return '';
+  const sub=rows.reduce((s,r)=>s+num(r.amt),0);tot+=sub;subs.push([c.t,sub]);
+  const head=`<tr><th style="width:24px">SL</th>${c.c.map(f=>`<th${f[2]=='num'?' class="n"':''}>${f[1]}${f[0]=='amt'?' (Tk)':''}</th>`).join('')}</tr>`;
+  const body=rows.map((r,i)=>`<tr><td>${i+1}</td>${c.c.map(f=>{const v=r[f[0]];return f[2]=='num'?`<td class="n">${v===''||v==null?'':f[0]=='qty'?String(num(v)):fmt(num(v))}</td>`:`<td>${f[2]=='date'?dmy(v):esc(v)}</td>`}).join('')}</tr>`).join('');
+  return `<table class="bt"><caption>${c.t}</caption>${head}${body}<tr><td colspan="${c.c.length}" style="text-align:right;font-weight:bold">Sub-total</td><td class="n"><b>${fmt(sub)}</b></td></tr></table>`;
+ }).join('');
+ const adv=num(A.amt),net=tot-adv;
+ let label,val=Math.abs(net);
+ if(adv>0){label=net>0?'Net payable to employee':net<0?'Net refundable to company (excess advance)':'Settled - no balance'}
+ else label='Payable to employee (spent from own pocket)';
+ const sum=`<table class="sum">${subs.map(s=>`<tr><td>${esc(s[0])}</td><td>${fmt(s[1])}</td></tr>`).join('')}
+  <tr class="tot"><td>Total expense</td><td>${fmt(tot)}</td></tr>
+  ${adv>0?`<tr><td>Less: Office advance received${A.date?' ('+dmy(A.date)+')':''}${A.ref?' ref '+esc(A.ref):''}</td><td>(${fmt(adv)})</td></tr>`:''}
+  <tr class="net"><td>${label}</td><td>${fmt(val)}</td></tr></table>`;
+ $('inv').innerHTML=`<div class="ttl">EXPENSE BILL &amp; ADVANCE SETTLEMENT</div>
+  <table class="info"><tr><td>Bill no:</td><td>${esc(I.no)}</td><td>Date:</td><td>${dmy(I.date)}</td></tr>
+  <tr><td>Name:</td><td>${esc(I.name)}</td><td>Designation:</td><td>${esc(I.desig)}</td></tr>
+  <tr><td>Project / Purpose:</td><td>${esc(I.proj)}</td><td>Period:</td><td>${I.from||I.to?dmy(I.from)+' to '+dmy(I.to):''}</td></tr></table>
+  ${tabs||'<p style="color:#888;text-align:center">Add bill rows on the left&hellip;</p>'}${tot||adv?sum:''}
+  ${val>0.004?`<div class="words"><b>In words (${esc(label)}):</b> ${taka(val)}</div>`:''}
+  <div class="sig"><div>Prepared by<br>(Employee)</div><div>Checked by</div><div>Approved by</div><div>Accounts</div></div>`;
+ document.title='Bill_'+(I.name||'draft').replace(/\s+/g,'_')+'_'+(I.date||'');
+ fit();
+}
+function fit(){const s=$('sheet'),w=$('pv').clientWidth;s.style.zoom=Math.max(0.4,Math.min(1.6,(w-24)/794))}
+function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+function pdf(){$('sheet').style.zoom=1;window.print();fit()}
+function clr(){if(confirm('Clear everything and start a new bill?')){fresh();bind();renderForm();draw()}}
+function bind(){
+ document.querySelectorAll('[data-i]').forEach(e=>{e.value=S.info[e.dataset.i]||'';e.oninput=()=>{S.info[e.dataset.i]=e.value;draw()}});
+ document.querySelectorAll('[data-a]').forEach(e=>{e.value=S.adv[e.dataset.a]||'';e.oninput=()=>{S.adv[e.dataset.a]=e.value;draw()}});
+}
+window.addEventListener('resize',fit);
+let dp=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!standalone)$('inst').style.display=''});
+addEventListener('appinstalled',()=>{$('inst').style.display='none';dp=null});
+function installApp(){if(dp){dp.prompt();dp.userChoice.finally(()=>{dp=null;$('inst').style.display='none'})}}
+if(/iphone|ipad/i.test(navigator.userAgent)&&!standalone)$('ios').style.display='';
+fresh();bind();renderForm();draw();
+try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js')}catch(e){}
+</script></body></html>
